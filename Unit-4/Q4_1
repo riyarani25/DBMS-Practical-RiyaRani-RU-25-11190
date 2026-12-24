@@ -1,0 +1,41 @@
+-- Name: Riya Rani
+-- Roll Number (ERP): RU-25-11190
+-- Unit Number: 4
+-- Question Number: 4.1
+-- Practical Title: Functional Dependency and Candidate-Key Analyzer
+-- Run with psql:  psql -U postgres -d dbms_lab -a -f Unit_4_Q4_1.sql
+
+DROP SCHEMA IF EXISTS q4_1 CASCADE;
+CREATE SCHEMA q4_1;
+SET search_path TO q4_1;
+
+CREATE TABLE fd (lhs TEXT[], rhs TEXT[]);
+INSERT INTO fd VALUES
+ ('{Student_ID}','{Student_Name,Dept_ID}'),
+ ('{Dept_ID}','{Dept_Name}'),
+ ('{Course_ID}','{Course_Name,Faculty_ID}'),
+ ('{Faculty_ID}','{Faculty_Name}'),
+ ('{Student_ID,Course_ID}','{Grade}');
+
+-- Attribute closure X+
+CREATE FUNCTION closure(x TEXT[]) RETURNS TEXT[] LANGUAGE plpgsql AS $$
+DECLARE result TEXT[] := x; old INT; f RECORD;
+BEGIN
+  LOOP
+    old := cardinality(result);
+    FOR f IN SELECT * FROM q4_1.fd LOOP
+      IF f.lhs <@ result THEN
+        result := ARRAY(SELECT DISTINCT unnest(result || f.rhs) ORDER BY 1);
+      END IF;
+    END LOOP;
+    EXIT WHEN cardinality(result) = old;
+  END LOOP;
+  RETURN result;
+END $$;
+
+SELECT closure('{Student_ID}') AS student_closure;
+SELECT closure('{Course_ID}') AS course_closure;
+SELECT closure('{Dept_ID}') AS dept_closure;
+SELECT closure('{Faculty_ID}') AS faculty_closure;
+SELECT closure('{Student_ID,Course_ID}') AS key_closure,
+       cardinality(closure('{Student_ID,Course_ID}')) = 9 AS is_super_key;
