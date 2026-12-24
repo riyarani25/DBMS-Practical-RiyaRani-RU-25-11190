@@ -1,0 +1,52 @@
+-- Name: Riya Rani
+-- Roll Number (ERP): RU-25-11190
+-- Unit Number: 5
+-- Question Number: 5.1
+-- Practical Title: PL/pgSQL Stored Procedure and Function Toolkit
+-- Run with psql:  psql -U postgres -d dbms_lab -a -f Unit_5_Q5_1.sql
+
+DROP SCHEMA IF EXISTS q5_1 CASCADE;
+CREATE SCHEMA q5_1;
+SET search_path TO q5_1;
+
+CREATE TABLE employee (emp_id INT PRIMARY KEY, name VARCHAR(50) NOT NULL, department VARCHAR(20) NOT NULL,
+  basic NUMERIC(10,2) NOT NULL, allowances NUMERIC(10,2) NOT NULL DEFAULT 0, deductions NUMERIC(10,2) NOT NULL DEFAULT 0);
+CREATE TABLE salary_transaction (txn_id SERIAL PRIMARY KEY, emp_id INT REFERENCES employee,
+  pay_month DATE NOT NULL, net_salary NUMERIC(10,2) NOT NULL, UNIQUE (emp_id, pay_month));
+INSERT INTO employee VALUES (1,'Aman','IT',40000,8000,3000),(2,'Neha','IT',55000,10000,5000),(3,'Ravi','HR',30000,5000,2000);
+
+CREATE FUNCTION net_salary(b NUMERIC, a NUMERIC, d NUMERIC) RETURNS NUMERIC LANGUAGE plpgsql AS $$
+BEGIN
+  IF b < 0 OR a < 0 OR d < 0 THEN RAISE EXCEPTION 'Amounts cannot be negative'; END IF;
+  IF d > b + a THEN RAISE EXCEPTION 'Deductions exceed earnings'; END IF;
+  RETURN b + a - d;
+END $$;
+
+CREATE PROCEDURE process_payroll(p_dept VARCHAR, p_month DATE) LANGUAGE plpgsql AS $$
+DECLARE
+  cur CURSOR FOR SELECT * FROM q5_1.employee WHERE department = p_dept ORDER BY emp_id;
+  e RECORD; v_net NUMERIC; v_count INT := 0;
+BEGIN
+  FOR e IN cur LOOP
+    BEGIN
+      v_net := q5_1.net_salary(e.basic, e.allowances, e.deductions);
+      INSERT INTO q5_1.salary_transaction (emp_id, pay_month, net_salary) VALUES (e.emp_id, p_month, v_net);
+      v_count := v_count + 1;
+    EXCEPTION
+      WHEN unique_violation THEN RAISE NOTICE 'Employee % already paid for %', e.emp_id, p_month;
+      WHEN raise_exception THEN RAISE NOTICE 'Employee % skipped: %', e.emp_id, SQLERRM;
+    END;
+  END LOOP;
+  IF v_count = 0 THEN RAISE NOTICE 'No salary processed for department %', p_dept;
+  ELSE RAISE NOTICE '% salaries processed for %', v_count, p_dept;
+  END IF;
+END $$;
+
+-- Valid tests
+SELECT net_salary(40000,8000,3000);
+CALL process_payroll('IT','2026-12-01');
+SELECT * FROM salary_transaction ORDER BY txn_id;
+-- Invalid tests
+CALL process_payroll('IT','2026-12-01');
+CALL process_payroll('Sales','2026-12-01');
+SELECT net_salary(-1,0,0);
