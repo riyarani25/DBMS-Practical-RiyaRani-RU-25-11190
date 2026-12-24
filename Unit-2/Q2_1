@@ -1,0 +1,36 @@
+-- Name: Riya Rani
+-- Roll Number (ERP): RU-25-11190
+-- Unit Number: 2
+-- Question Number: 2.1
+-- Practical Title: ER Model for a Campus Placement System
+-- Run with psql:  psql -U postgres -d dbms_lab -a -f Unit_2_Q2_1.sql
+
+DROP SCHEMA IF EXISTS q2_1 CASCADE;
+CREATE SCHEMA q2_1;
+SET search_path TO q2_1;
+
+CREATE TABLE department (dept_id INT PRIMARY KEY, dept_name VARCHAR(50) NOT NULL UNIQUE);
+CREATE TABLE student (student_id INT PRIMARY KEY, first_name VARCHAR(30) NOT NULL, last_name VARCHAR(30),
+  dob DATE NOT NULL, dept_id INT NOT NULL REFERENCES department);
+CREATE TABLE student_skill (student_id INT REFERENCES student, skill VARCHAR(30), PRIMARY KEY (student_id, skill));
+CREATE TABLE company (company_id INT PRIMARY KEY, company_name VARCHAR(50) NOT NULL);
+CREATE TABLE job (job_id INT PRIMARY KEY, company_id INT NOT NULL REFERENCES company,
+  title VARCHAR(50) NOT NULL, package_lpa NUMERIC(5,2) CHECK (package_lpa > 0));
+CREATE TABLE application (application_id INT PRIMARY KEY, student_id INT NOT NULL REFERENCES student,
+  job_id INT NOT NULL REFERENCES job, applied_on DATE NOT NULL, UNIQUE (student_id, job_id));
+CREATE TABLE interview (application_id INT REFERENCES application, round_no INT,
+  interview_date DATE NOT NULL, result VARCHAR(10) CHECK (result IN ('Pass','Fail','Pending')),
+  PRIMARY KEY (application_id, round_no));
+
+INSERT INTO department VALUES (1,'CSE');
+INSERT INTO student VALUES (1,'Aman','Verma','2005-03-15',1),(2,'Neha','Singh','2004-11-02',1);
+INSERT INTO student_skill VALUES (1,'SQL'),(1,'Python'),(2,'Java');
+INSERT INTO company VALUES (1,'TechNova');
+INSERT INTO job VALUES (1,1,'Developer',6.5);
+INSERT INTO application VALUES (1,1,1,'2026-11-01'),(2,2,1,'2026-11-02');
+INSERT INTO interview VALUES (1,1,'2026-11-10','Pass'),(2,1,'2026-11-10','Pending');
+
+-- Age is a derived attribute: calculated, not stored
+SELECT student_id, first_name, EXTRACT(YEAR FROM age(dob)) AS age FROM student ORDER BY 1;
+SELECT s.first_name, j.title, i.round_no, i.result FROM application a
+JOIN student s USING (student_id) JOIN job j USING (job_id) JOIN interview i USING (application_id) ORDER BY 1;
