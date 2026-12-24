@@ -1,0 +1,40 @@
+-- Name: Riya Rani
+-- Roll Number (ERP): RU-25-11190
+-- Unit Number: 1
+-- Question Number: 1.1
+-- Practical Title: University Database Blueprint
+-- Run with psql:  psql -U postgres -d dbms_lab -a -f Unit_1_Q1_1.sql
+
+DROP SCHEMA IF EXISTS q1_1 CASCADE;
+CREATE SCHEMA q1_1;
+SET search_path TO q1_1;
+
+-- Conceptual level
+CREATE TABLE department (dept_id INT PRIMARY KEY, dept_name VARCHAR(50) NOT NULL UNIQUE);
+CREATE TABLE student (student_id INT PRIMARY KEY, name VARCHAR(50) NOT NULL,
+  email VARCHAR(80) NOT NULL UNIQUE, phone VARCHAR(15),
+  dept_id INT NOT NULL REFERENCES department);
+CREATE TABLE course (course_id VARCHAR(10) PRIMARY KEY, title VARCHAR(80) NOT NULL,
+  credits INT NOT NULL CHECK (credits BETWEEN 1 AND 6), dept_id INT NOT NULL REFERENCES department);
+CREATE TABLE enrollment (student_id INT REFERENCES student, course_id VARCHAR(10) REFERENCES course,
+  semester INT CHECK (semester BETWEEN 1 AND 8), grade CHAR(2),
+  PRIMARY KEY (student_id, course_id, semester));
+
+INSERT INTO department VALUES (1,'Computer Science'),(2,'Commerce');
+INSERT INTO student VALUES (101,'Aman','aman@uni.edu','9000000001',1),(102,'Neha','neha@uni.edu','9000000002',2);
+INSERT INTO course VALUES ('CS101','DBMS',4,1),('CO101','Accounting',3,2);
+INSERT INTO enrollment VALUES (101,'CS101',3,'A'),(102,'CO101',3,'B');
+
+-- External level: the examination cell sees only what it needs
+CREATE VIEW exam_cell_view AS
+SELECT s.student_id, s.name, c.title, e.semester, e.grade
+FROM enrollment e JOIN student s USING (student_id) JOIN course c USING (course_id);
+SELECT * FROM exam_cell_view ORDER BY student_id;
+
+-- Logical data independence: add a column, the view still works
+ALTER TABLE student ADD COLUMN address VARCHAR(100);
+SELECT * FROM exam_cell_view ORDER BY student_id;
+
+-- Physical data independence: add an index, the query stays the same
+CREATE INDEX idx_student_name ON student(name);
+SELECT student_id, name FROM student WHERE name = 'Aman';
